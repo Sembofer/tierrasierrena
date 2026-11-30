@@ -2,7 +2,7 @@ from pathlib import Path
 
 from flask import Flask
 
-from . import auth, media, public
+from . import admin, auth, media, public, reservations
 from .config import load_config
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,4 +19,6 @@ def create_app(config_path=None, overrides=None):
     auth.init_app(app)
     media.init_app(app)
     public.init_app(app)
+    admin.init_app(app)
+    reservations.init_app(app)
     return app

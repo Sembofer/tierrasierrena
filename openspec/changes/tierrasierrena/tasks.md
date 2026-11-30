@@ -45,10 +45,10 @@ Boundary: S1a schema/auth/Range | S1b public | S2 calendar/reservations | S3 pro
 
 ## Phase 3: S2 — calendar/reservations
 
-- [ ] 3.1 RED `tests/test_{calendar,reservations}.py`: publish/draft, prefill/no email, approve→BLOCK, rebook barred, unblock.
-- [ ] 3.2 `app/admin.py`: login-gated event CRUD, CSRF on every POST.
-- [ ] 3.3 `app/reservations.py`: pending rows, `wa.me` prefill, transactional lock+confirm, cancel/unblock.
-- [ ] 3.4 `templates/{admin_calendar,booking}.html`: CRUD/booking forms, Spanish copy.
+- [x] 3.1 RED `tests/test_{calendar,reservations}.py`: publish/draft, prefill/no email, approve→BLOCK, rebook barred, unblock.
+- [x] 3.2 `app/admin.py`: login-gated event CRUD, CSRF on every POST.
+- [x] 3.3 `app/reservations.py`: pending rows, `wa.me` prefill, transactional lock+confirm, cancel/unblock.
+- [x] 3.4 `templates/{admin_calendar,booking}.html`: CRUD/booking forms, Spanish copy.
 
 ## Phase 4: S3 — promotions/comments
 

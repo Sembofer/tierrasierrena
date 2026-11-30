@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Administración · Tierra Sierra{% endblock %}
+{% block content %}
+<section class="admin">
+  <h1>Administración del calendario</h1>
+  <h2>Eventos</h2><ul>
+  {% for event in events %}
+    <li>{{ event.title }} — {{ event.starts_at }} ({{ event.status }})
+      {% if event.status != 'published' %}<form method="post" action="{{ url_for('admin_calendar.change_event', event_id=event.id, action='publish') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button>Publicar</button></form>{% endif %}
+      <form method="post" action="{{ url_for('admin_calendar.save_event', event_id=event.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input name="title" value="{{ event.title }}"><input name="starts_at" value="{{ event.starts_at }}"><input name="status" value="{{ event.status }}"><button>Actualizar</button></form>
+      <form method="post" action="{{ url_for('admin_calendar.change_event', event_id=event.id, action='delete') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button>Eliminar</button></form></li>
+  {% else %}<li>No hay eventos registrados.</li>{% endfor %}</ul>
+  <h2>Nuevo evento</h2>
+  <form method="post" action="{{ url_for('admin_calendar.save_event') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Título <input name="title" required></label><label>Inicio <input name="starts_at" placeholder="2026-12-15T20:00" required></label><label>Fin <input name="ends_at"></label>
+    <label>Lugar <input name="location"></label><label>Descripción <textarea name="description"></textarea></label>
+    <label>Estado <select name="status"><option value="draft">Borrador</option><option value="published">Publicado</option></select></label>
+    <button>Guardar evento</button>
+  </form>
+  <h2>Solicitudes pendientes</h2><ul>
+  {% for reservation in reservations %}
+    <li>{{ reservation.client_name }} — {{ reservation.requested_start }}
+      <form method="post" action="{{ url_for('reservations.decide', reservation_id=reservation.id, action='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button>Aprobar</button></form>
+      <form method="post" action="{{ url_for('reservations.decide', reservation_id=reservation.id, action='cancel') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button>Rechazar</button></form></li>
+  {% else %}<li>No hay solicitudes pendientes.</li>{% endfor %}</ul>
+</section>
+{% endblock %}
