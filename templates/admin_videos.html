@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Administración de videos · Tierra Sierra{% endblock %}
+{% block content %}
+<section class="admin">
+  <h1>Administración de videos</h1>
+  <p><a href="{{ url_for('admin_calendar.dashboard') }}">Volver al calendario</a></p>
+
+  <h2>Espacio de la biblioteca</h2>
+  <p id="storage-indicator" data-used-bytes="{{ used_bytes }}" data-available-bytes="{{ available_bytes }}" data-budget-bytes="{{ budget_bytes }}">
+    Espacio usado: {{ '%.1f'|format(used_bytes / 1048576) }} MiB de {{ '%.1f'|format(budget_bytes / 1048576) }} MiB.
+    Disponible: {{ '%.1f'|format(available_bytes / 1048576) }} MiB.
+  </p>
+
+  <h2>Subir video</h2>
+  <form method="post" action="{{ url_for('admin_upload.upload_video') }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Título <input name="title" required></label>
+    <label>Intérprete <input name="performer"></label>
+    <label>Archivo MP4 <input type="file" name="video" accept="video/mp4" required></label>
+    <button type="submit">Subir</button>
+  </form>
+
+  <h2>Videos registrados</h2>
+  <ul class="video-list">
+  {% for video in videos %}
+    <li>
+      <strong>{{ video.title }}</strong> · ID: <code>{{ video.id }}</code>
+      · Estado: {{ status_labels.get(video.ingest_status, video.ingest_status) }}
+      {% if video.visible and video.fast_start %}· Publicado{% else %}· Oculto{% endif %}
+      {% if video.ingest_reason %}· Motivo: {{ reason_labels.get(video.ingest_reason, video.ingest_reason) }}{% endif %}
+      {% if video.ingest_status == 'accepted' and not (video.visible and video.fast_start) %}
+      <form method="post" action="{{ url_for('admin_upload.publish', video_id=video.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Publicar</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{{ url_for('admin_upload.replace', video_id=video.id) }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>Reemplazar <input type="file" name="video" accept="video/mp4" required></label>
+        <button type="submit">Reemplazar</button>
+      </form>
+      <form method="post" action="{{ url_for('admin_upload.delete', video_id=video.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Eliminar</button>
+      </form>
+    </li>
+  {% else %}<li>No hay videos registrados.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

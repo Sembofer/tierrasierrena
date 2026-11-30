@@ -74,6 +74,32 @@ def _ensure_inside_root(root, candidate):
     return resolved
 
 
+def stored_file_path(video_root, stored_filename, source_kind):
+    """Resolve an owned opaque file inside VIDEO_ROOT; None for legacy, unsafe or missing files."""
+    if source_kind not in ("upload", "recovery"):
+        return None
+    try:
+        name = _validate_storage_name(stored_filename)
+    except IngestError:
+        return None
+    root = Path(video_root).resolve()
+    try:
+        candidate = _ensure_inside_root(root, root / name)
+    except IngestError:
+        return None
+    return candidate if candidate.is_file() else None
+
+
+def _config_limits(config):
+    return (
+        _config_int(config, "MAX_UPLOAD_BYTES", 2 * 1024 * 1024 * 1024),
+        _config_int(config, "VIDEO_LIBRARY_BUDGET_BYTES", 40 * 1024 * 1024 * 1024),
+        _config_int(config, "UPLOAD_CHUNK_SIZE", 64 * 1024),
+        _config_int(config, "MP4_PROBE_MAX_BYTES", 8 * 1024 * 1024),
+        _config_int(config, "MP4_PROBE_MAX_BOXES", 64),
+    )
+
+
 def _read_atom_header(handle, offset, file_size):
     header = handle.read(8)
     if len(header) < 8:
@@ -169,14 +195,16 @@ def validate_video_file(path, *, declared_name=None, max_bytes=8 * 1024 * 1024, 
     return probe_mp4(path, max_bytes=max_bytes, max_boxes=max_boxes)
 
 
-def _reject_row(connection, *, video_id, title, performer, filename, reason, file_size, source_kind, sort_order=0):
+def _insert_row(connection, *, video_id, title, performer, filename, status, reason, file_size,
+                source_kind, sort_order=0, visible=0, fast_start=0):
+    """Single insert path for ingest rows; rejected rows always start hidden."""
     connection.execute(
         "INSERT INTO videos(id,title,performer,stored_filename,sort_order,visible,fast_start,added_at,"
         " ingest_status,ingest_reason,file_size_bytes,source_kind)"
-        " VALUES (?,?,?,?,?,0,0,?,?,?,?,?)",
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         (
-            video_id, title, performer, filename, int(sort_order), _utc_now(),
-            "rejected", reason, int(file_size), source_kind,
+            video_id, title, performer, filename, int(sort_order), int(visible), int(fast_start),
+            _utc_now(), status, reason, int(file_size), source_kind,
         ),
     )
 
@@ -226,25 +254,23 @@ def _stream_to_temp(src_stream, temp_path, *, chunk_size, max_bytes, budget_limi
     return written, limit_hit
 
 
-def _ingest_common(*, connection, root, temp_path, final_path, title, performer, sort_order, source_kind, reason, file_size, visible, fast_start, status):
+def _ingest_common(*, connection, temp_path, final_path, title, performer, sort_order, source_kind,
+                   reason, file_size, visible, fast_start, status):
     video_id = uuid.uuid4().hex
+    stored_name = _validate_storage_name(final_path.name)
     os.replace(temp_path, final_path)
     connection.execute("BEGIN IMMEDIATE")
-    connection.execute(
-        "INSERT INTO videos(id,title,performer,stored_filename,sort_order,visible,fast_start,added_at,"
-        " ingest_status,ingest_reason,file_size_bytes,source_kind)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-        (
-            video_id, title, performer, final_path.name, int(sort_order), int(visible), int(fast_start),
-            _utc_now(), status, reason, int(file_size), source_kind,
-        ),
+    _insert_row(
+        connection, video_id=video_id, title=title, performer=performer, filename=stored_name,
+        status=status, reason=reason, file_size=file_size, source_kind=source_kind,
+        sort_order=sort_order, visible=visible, fast_start=fast_start,
     )
     connection.commit()
     return {
         "ok": status == "accepted" and bool(visible) and bool(fast_start),
         "video_id": video_id,
         "reason": reason,
-        "stored_filename": final_path.name,
+        "stored_filename": stored_name,
         "file_size_bytes": int(file_size),
     }
 
@@ -277,7 +303,7 @@ def ingest_upload(*, config, db_path, src_stream, declared_name, title, performe
         try:
             if limit_hit is not None:
                 result = _ingest_common(
-                    connection=connection, root=root, temp_path=temp_path, final_path=final_path,
+                    connection=connection, temp_path=temp_path, final_path=final_path,
                     title=safe_title, performer=safe_performer, sort_order=sort_order,
                     source_kind="upload", reason=limit_hit, file_size=written,
                     visible=0, fast_start=0, status="rejected",
@@ -292,7 +318,7 @@ def ingest_upload(*, config, db_path, src_stream, declared_name, title, performe
             status = "accepted" if ok else "rejected"
             ingest_reason = "accepted" if ok else reason
             result = _ingest_common(
-                connection=connection, root=root, temp_path=temp_path, final_path=final_path,
+                connection=connection, temp_path=temp_path, final_path=final_path,
                 title=safe_title, performer=safe_performer, sort_order=sort_order,
                 source_kind="upload", reason=ingest_reason, file_size=written,
                 visible=0, fast_start=0, status=status,
@@ -342,7 +368,7 @@ def ingest_existing_file(*, config, db_path, source_path, title, performer="", s
         try:
             if limit_hit is not None:
                 result = _ingest_common(
-                    connection=connection, root=root, temp_path=temp_path, final_path=final_path,
+                    connection=connection, temp_path=temp_path, final_path=final_path,
                     title=safe_title, performer=str(performer or ""), sort_order=sort_order,
                     source_kind="recovery", reason=limit_hit, file_size=written,
                     visible=0, fast_start=0, status="rejected",
@@ -355,13 +381,147 @@ def ingest_existing_file(*, config, db_path, source_path, title, performer="", s
             )
             status = "accepted" if ok else "rejected"
             result = _ingest_common(
-                connection=connection, root=root, temp_path=temp_path, final_path=final_path,
+                connection=connection, temp_path=temp_path, final_path=final_path,
                 title=safe_title, performer=str(performer or ""), sort_order=sort_order,
                 source_kind="recovery", reason="accepted" if ok else reason, file_size=written,
                 visible=0, fast_start=0, status=status,
             )
             result["ok"] = False
             return result
+        except Exception:
+            connection.rollback()
+            _cleanup_temp(temp_path)
+            raise
+        finally:
+            connection.close()
+
+
+def stage_video_file(*, config, src_stream, declared_name, used_bytes=0):
+    """Stream and fully validate a replacement file; no database mutation on any path."""
+    root = Path(config["VIDEO_ROOT"])
+    root.mkdir(parents=True, exist_ok=True)
+    max_bytes, budget, chunk_size, probe_bytes, probe_boxes = _config_limits(config)
+    lower_name = str(declared_name or "").lower()
+    if not lower_name.endswith(".mp4") or lower_name.count(".") != 1:
+        raise IngestError("not_mp4")
+    temp_path = _temp_path(root)
+    written, limit_hit = _stream_to_temp(
+        src_stream, temp_path, chunk_size=chunk_size, max_bytes=max_bytes,
+        budget_limit=budget, used_bytes=used_bytes,
+    )
+    if limit_hit is not None:
+        _cleanup_temp(temp_path)
+        raise IngestError(limit_hit)
+    ok, reason = validate_video_file(
+        temp_path, declared_name=declared_name, max_bytes=probe_bytes, max_boxes=probe_boxes,
+    )
+    if not ok:
+        _cleanup_temp(temp_path)
+        raise IngestError(reason)
+    return temp_path, written
+
+
+def publish_video(*, config, db_path, video_id):
+    """Set visible/fast_start only for a conforming, accepted ingest."""
+    root = Path(config["VIDEO_ROOT"])
+    _, _, _, probe_bytes, probe_boxes = _config_limits(config)
+    with UPLOAD_LOCK:
+        connection = connect(db_path)
+        try:
+            row = connection.execute(
+                "SELECT stored_filename, source_kind, ingest_status, ingest_reason FROM videos WHERE id=?",
+                (video_id,),
+            ).fetchone()
+            if row is None:
+                raise IngestError("not_found")
+            if row["ingest_status"] != "accepted" or row["ingest_reason"] != "accepted":
+                raise IngestError("not_conforming")
+            path = stored_file_path(root, row["stored_filename"], row["source_kind"])
+            if path is None:
+                raise IngestError("not_conforming")
+            ok, reason = validate_video_file(
+                path, declared_name=row["stored_filename"], max_bytes=probe_bytes, max_boxes=probe_boxes,
+            )
+            if not ok:
+                raise IngestError(reason)
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                "UPDATE videos SET visible=1, fast_start=1 WHERE id=? "
+                "AND ingest_status='accepted' AND ingest_reason='accepted'",
+                (video_id,),
+            )
+            if not cursor.rowcount:
+                connection.rollback()
+                raise IngestError("not_conforming")
+            connection.commit()
+            return True
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+
+def delete_video_file(*, config, db_path, video_id):
+    """Delete the row and only an owned opaque file; legacy files are never removed."""
+    root = Path(config["VIDEO_ROOT"])
+    with UPLOAD_LOCK:
+        connection = connect(db_path)
+        try:
+            row = connection.execute(
+                "SELECT stored_filename, source_kind FROM videos WHERE id=?", (video_id,)
+            ).fetchone()
+            if row is None:
+                raise IngestError("not_found")
+            path = stored_file_path(root, row["stored_filename"], row["source_kind"])
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute("DELETE FROM videos WHERE id=?", (video_id,))
+            if not cursor.rowcount:
+                connection.rollback()
+                raise IngestError("not_found")
+            connection.commit()
+            if path is not None:
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+            return path is not None
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+
+def commit_replacement(*, config, db_path, video_id, temp_path, file_size, old_path):
+    """Swap metadata to a validated opaque file under lock; remove the old file after commit."""
+    root = Path(config["VIDEO_ROOT"])
+    with UPLOAD_LOCK:
+        connection = connect(db_path)
+        try:
+            row = connection.execute(
+                "SELECT source_kind FROM videos WHERE id=?", (video_id,)
+            ).fetchone()
+            if row is None or row["source_kind"] not in ("upload", "recovery"):
+                raise IngestError("not_replaceable")
+            final_path = _ensure_inside_root(root, root / _new_opaque_name())
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                "UPDATE videos SET stored_filename=?, file_size_bytes=?, ingest_status='accepted',"
+                " ingest_reason='accepted' WHERE id=? AND source_kind IN ('upload','recovery')",
+                (final_path.name, int(file_size), video_id),
+            )
+            if not cursor.rowcount:
+                connection.rollback()
+                raise IngestError("not_replaceable")
+            os.replace(temp_path, final_path)
+            connection.commit()
+            if old_path is not None and old_path != final_path:
+                try:
+                    old_path.unlink()
+                except OSError:
+                    pass
+            return final_path.name
         except Exception:
             connection.rollback()
             _cleanup_temp(temp_path)

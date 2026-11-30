@@ -41,9 +41,9 @@ Recommendation (ask-on-risk): apply only Slice 1 first under `stacked-to-main` u
 
 ## Phase 4: Admin UI and curation (Slice 2)
 
-- [ ] 4.1 New `templates/admin_videos.html`: multipart form, hidden `csrf_token`, status/reasons, used/available in neutral Spanish.
-- [ ] 4.2 `templates/admin_calendar.html`: link to `/admin/videos`.
-- [ ] 4.3 `app/admin_upload.py`, `app/db.py`: GET `/admin/videos`; publish/delete/replace with gate+CSRF, validate-before-swap, containment.
+- [x] 4.1 New `templates/admin_videos.html`: multipart form, hidden `csrf_token`, status/reasons, used/available in neutral Spanish.
+- [x] 4.2 `templates/admin_calendar.html`: link to `/admin/videos`.
+- [x] 4.3 `app/admin_upload.py`, `app/db.py`: GET `/admin/videos`; publish/delete/replace with gate+CSRF, validate-before-swap, containment.
 
 ## Phase 5: Tests (new `tests/test_upload.py`; commit each group with its slice)
 
@@ -51,14 +51,14 @@ Recommendation (ask-on-risk): apply only Slice 1 first under `stacked-to-main` u
 - [x] 5.2 MP4 container validation: test_valid_mp4_layout_accepted; test_rejects_non_mp4_suffix_brand_and_no_fast_start; test_truncated_layout_non_conforming.
 - [x] 5.3 Upload size and cumulative budget: test_per_file_cap_rejects_without_partial_file; test_cumulative_budget_counts_hidden_and_rejected; test_concurrent_uploads_serialized.
 - [x] 5.4 Rejected upload handling: test_rejected_file_hidden_unstreamable_and_visible_to_admin.
-- [ ] 5.5 Hidden-until-publish curation: test_upload_hidden_until_curated_publish_and_public_filter.
-- [ ] 5.6 Delete and replace of uploaded videos: test_admin_delete_uploaded_video; test_admin_replace_revalidates_without_public_exposure.
+- [x] 5.5 Hidden-until-publish curation: test_upload_hidden_until_curated_publish_and_public_filter.
+- [x] 5.6 Delete and replace of uploaded videos: test_admin_delete_uploaded_video; test_admin_replace_revalidates_without_public_exposure.
 - [x] 5.7 Manual recovery ingest: test_register_video_legacy_and_validator.
-- [ ] 5.8 Storage budget indicator: test_admin_storage_indicator_matches_guard.
-- [ ] 5.9 Protected admin video routes: test_video_admin_routes_require_lan_and_login; test_anonymous_video_admin_redirects_to_login; test_upload_csrf_hidden_form_field_required; test_header_only_csrf_token_is_ignored; test_curation_delete_replace_require_gate_and_csrf. (Slice 1 subset complete: upload-route auth/CSRF tests; curation/delete/replace tests remain for Slice 2.)
-- [ ] 5.10 No new public video admin surface: test_no_public_upload_or_management_route; test_video_root_has_no_directory_listing; test_error_response_exposes_reason_code_only. (Slice 1 subset complete: error-response reason-code-only test; public/upload/listing route tests remain for Slice 2.)
+- [x] 5.8 Storage budget indicator: test_admin_storage_indicator_matches_guard.
+- [x] 5.9 Protected admin video routes: test_video_admin_routes_require_lan_and_login; test_anonymous_video_admin_redirects_to_login; test_upload_csrf_hidden_form_field_required; test_header_only_csrf_token_is_ignored; test_curation_delete_replace_require_gate_and_csrf. (All five complete: Slice 1 auth/CSRF subset plus Slice 2 curation/delete/replace coverage.)
+- [x] 5.10 No new public video admin surface: test_no_public_upload_or_management_route; test_video_root_has_no_directory_listing; test_error_response_exposes_reason_code_only. (All three complete: Slice 1 reason-code test plus Slice 2 public/listing route tests.)
 
 ## Phase 6: Verification
 
-- [ ] 6.1 Run `.venv/bin/python -m unittest discover -s tests`, then `bash tests/smoke_range.sh`.
-- [ ] 6.2 Confirm 10 requirements/23 scenarios, D4 closed, 44 legacy tests, no `.tmp`/path disclosure.
+- [x] 6.1 Run `.venv/bin/python -m unittest discover -s tests`, then `bash tests/smoke_range.sh`.
+- [x] 6.2 Confirm 10 requirements/23 scenarios, D4 closed, 44 legacy tests, no `.tmp`/path disclosure. Verification: 68 tests pass (44 legacy + 16 Slice 1 + 7 Slice 2 + 1 W3 regression); all 23 scenarios mapped; no `.tmp` or path disclosure in responses or smoke output.

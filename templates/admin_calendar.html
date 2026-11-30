@@ -3,6 +3,7 @@
 {% block content %}
 <section class="admin">
   <h1>Administración del calendario</h1>
+  <p><a href="{{ url_for('admin_upload.video_list') }}">Administrar videos</a></p>
   <h2>Eventos</h2><ul>
   {% for event in events %}
     <li>{{ event.title }} — {{ event.starts_at }} ({{ event.status }})

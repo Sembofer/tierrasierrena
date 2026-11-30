@@ -134,6 +134,12 @@ def admin_videos(connection):
     ).fetchall()
 
 
+def video_by_id(connection, video_id):
+    return connection.execute(
+        "SELECT * FROM videos WHERE id=?", (video_id,)
+    ).fetchone()
+
+
 def visible_videos(connection):
     return connection.execute(
         "SELECT * FROM videos WHERE visible=1 AND fast_start=1 ORDER BY sort_order, added_at"

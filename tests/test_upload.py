@@ -30,7 +30,7 @@ def make_minimal_mp4(fast_start=True):
     return ftyp + mdat + moov
 
 
-class UploadSlice1Tests(unittest.TestCase):
+class _VideoTestBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
@@ -85,6 +85,8 @@ class UploadSlice1Tests(unittest.TestCase):
     def _count_temp_files(self):
         return [p.name for p in self.video_root.iterdir() if p.name.startswith(".ingest-") and p.name.endswith(".tmp")]
 
+
+class UploadSlice1Tests(_VideoTestBase):
     # 5.1 Guarded upload ingest
     def test_valid_upload_writes_opaque_name_64k_chunks_atomic_rename(self):
         token = self._login()
@@ -431,6 +433,246 @@ class UploadSlice1Tests(unittest.TestCase):
         self.assertNotIn(str(self.video_root), body)
         self.assertNotIn("Traceback", body)
         self.assertNotIn("/mnt/", body)
+
+
+class UploadSlice2Tests(_VideoTestBase):
+    def _login_client(self, client, token="csrf-token"):
+        with client.session_transaction() as session:
+            session["csrf_token"] = token
+            session["admin"] = True
+        return token
+
+    def _submit_upload(self, title, payload=None, name="clip.mp4", client=None, token="csrf-token"):
+        active = client or self.client
+        self._login_client(active, token)
+        return active.post("/admin/videos/upload", data={
+            "title": title,
+            "csrf_token": token,
+            "video": (io.BytesIO(payload if payload is not None else make_minimal_mp4(True)), name),
+        })
+
+    def _post(self, path, token=None, data=None):
+        payload = dict(data or {})
+        if token is not None:
+            payload["csrf_token"] = token
+        return self.client.post(path, data=payload)
+
+    def _row(self, video_id):
+        conn = connect(self.db_path)
+        try:
+            return conn.execute("SELECT * FROM videos WHERE id=?", (video_id,)).fetchone()
+        finally:
+            conn.close()
+
+    # 5.5 Hidden-until-publish curation
+    def test_upload_hidden_until_curated_publish_and_public_filter(self):
+        token = self._login()
+        response = self._submit_upload("Clip pendiente", token=token)
+        self.assertEqual(response.status_code, 201)
+        video_id = response.get_json()["video_id"]
+        public = self.app.test_client()
+        self.assertNotIn("Clip pendiente", public.get("/").get_data(as_text=True))
+        self.assertEqual(public.get(f"/v/{video_id}").status_code, 404)
+
+        self.app.config["MAX_UPLOAD_BYTES"] = 16
+        rejected = self._submit_upload("Clip rechazado", token=token)
+        self.assertEqual(rejected.status_code, 400)
+        rejected_id = rejected.get_json()["video_id"]
+        bad_publish = self._post(f"/admin/videos/{rejected_id}/publish", token)
+        self.assertEqual(bad_publish.status_code, 400)
+        self.assertEqual(bad_publish.get_json()["reason"], "not_conforming")
+        self.assertEqual(public.get(f"/v/{rejected_id}").status_code, 404)
+
+        published = self._post(f"/admin/videos/{video_id}/publish", token)
+        self.assertEqual(published.status_code, 200)
+        row = self._row(video_id)
+        self.assertEqual((row["visible"], row["fast_start"]), (1, 1))
+        self.assertIn("Clip pendiente", public.get("/").get_data(as_text=True))
+        stream = public.get(f"/v/{video_id}")
+        self.assertEqual(stream.status_code, 200)
+        self.assertEqual(stream.get_data(), make_minimal_mp4(True))
+
+    # 5.6 Delete and replace
+    def test_admin_delete_uploaded_video(self):
+        token = self._login()
+        response = self._submit_upload("Clip a eliminar", token=token)
+        video_id = response.get_json()["video_id"]
+        stored = self.video_root / self._row(video_id)["stored_filename"]
+
+        legacy = self.video_root / "legacy.mp4"
+        legacy.write_bytes(make_minimal_mp4(True))
+        conn = connect(self.db_path)
+        try:
+            register_video(conn, "legacy-id", "Legacy", "legacy.mp4", True)
+            conn.commit()
+        finally:
+            conn.close()
+
+        deleted = self._post(f"/admin/videos/{video_id}/delete", token)
+        self.assertEqual(deleted.status_code, 200)
+        self.assertIsNone(self._row(video_id))
+        self.assertFalse(stored.exists())
+        self.assertTrue(legacy.is_file())
+        self.assertIsNotNone(self._row("legacy-id"))
+        self.assertEqual(self.app.test_client().get("/v/legacy-id").status_code, 200)
+
+        again = self._post(f"/admin/videos/{video_id}/delete", token)
+        self.assertEqual(again.status_code, 400)
+        self.assertEqual(again.get_json()["reason"], "not_found")
+
+    def test_admin_replace_revalidates_without_public_exposure(self):
+        token = self._login()
+        first = self._submit_upload("Clip original", token=token)
+        video_id = first.get_json()["video_id"]
+        before = self._row(video_id)
+        original_bytes = (self.video_root / before["stored_filename"]).read_bytes()
+
+        invalid = self.client.post(f"/admin/videos/{video_id}/replace", data={
+            "csrf_token": token,
+            "video": (io.BytesIO(b"not an mp4"), "mal.mp4"),
+        })
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(invalid.get_json()["reason"], "not_mp4")
+        unchanged = self._row(video_id)
+        self.assertEqual(unchanged["stored_filename"], before["stored_filename"])
+        self.assertEqual((unchanged["visible"], unchanged["fast_start"]), (0, 0))
+        self.assertEqual((self.video_root / unchanged["stored_filename"]).read_bytes(), original_bytes)
+        self.assertEqual(self._count_temp_files(), [])
+        self.assertEqual(self.app.test_client().get(f"/v/{video_id}").status_code, 404)
+
+        replacement = make_ftyp() + make_box(b"moov") + make_box(b"mdat", b"replacement-payload")
+        valid = self.client.post(f"/admin/videos/{video_id}/replace", data={
+            "csrf_token": token,
+            "video": (io.BytesIO(replacement), "new.mp4"),
+        })
+        self.assertEqual(valid.status_code, 200)
+        newest = self._row(video_id)
+        self.assertNotEqual(newest["stored_filename"], before["stored_filename"])
+        self.assertEqual((newest["visible"], newest["fast_start"]), (0, 0))
+        self.assertFalse((self.video_root / before["stored_filename"]).exists())
+        self.assertEqual((self.video_root / newest["stored_filename"]).read_bytes(), replacement)
+        self.assertEqual(self._count_temp_files(), [])
+
+        published = self._post(f"/admin/videos/{video_id}/publish", token)
+        self.assertEqual(published.status_code, 200)
+        self.assertEqual(self.app.test_client().get(f"/v/{video_id}").get_data(), replacement)
+
+    # 5.8 Storage budget indicator
+    def test_admin_storage_indicator_matches_guard(self):
+        token = self._login()
+        self._submit_upload("Clip aceptado", token=token)
+        self.app.config["MAX_UPLOAD_BYTES"] = 16
+        self._submit_upload("Evidencia retenida", token=token)
+        (self.video_root / "extra.mp4").write_bytes(b"x" * 7)
+
+        page = self.client.get("/admin/videos")
+        self.assertEqual(page.status_code, 200)
+        body = page.get_data(as_text=True)
+        used = video_storage_used_bytes(str(self.video_root))
+        budget = int(self.app.config["VIDEO_LIBRARY_BUDGET_BYTES"])
+        self.assertIn(f'data-used-bytes="{used}"', body)
+        self.assertIn(f'data-available-bytes="{max(0, budget - used)}"', body)
+        self.assertIn("Espacio usado", body)
+        self.assertIn("Disponible", body)
+        self.assertIn("Tamaño excedido", body)
+        self.assertNotIn(str(self.video_root), body)
+
+    # 5.9 Protected admin video routes remainder
+    def test_curation_delete_replace_require_gate_and_csrf(self):
+        token = self._login()
+        video_id = self._submit_upload("Clip protegido", token=token).get_json()["video_id"]
+        before = self._row(video_id)
+        curation_paths = (
+            f"/admin/videos/{video_id}/publish",
+            f"/admin/videos/{video_id}/delete",
+            f"/admin/videos/{video_id}/replace",
+        )
+
+        off_lan = {"REMOTE_ADDR": "8.8.8.8"}
+        self.assertEqual(self.client.get("/admin/videos", environ_overrides=off_lan).status_code, 403)
+        for path in curation_paths:
+            self.assertEqual(
+                self.client.post(path, data={"csrf_token": token}, environ_overrides=off_lan).status_code,
+                403,
+            )
+
+        anonymous = self.app.test_client()
+        self.assertEqual(anonymous.get("/admin/videos").status_code, 302)
+        for path in curation_paths:
+            self.assertEqual(anonymous.post(path, data={}).status_code, 302)
+
+        for path in curation_paths:
+            self.assertEqual(self._post(path).status_code, 400)
+        header_only = self.client.post(
+            curation_paths[0], data={}, headers={"X-CSRF-Token": token}
+        )
+        self.assertEqual(header_only.status_code, 400)
+
+        after = self._row(video_id)
+        self.assertEqual(after["stored_filename"], before["stored_filename"])
+        self.assertEqual((after["visible"], after["fast_start"]), (0, 0))
+
+    # 5.10 No new public video admin surface remainder
+    def test_no_public_upload_or_management_route(self):
+        token = self._login()
+        video_id = self._submit_upload("Clip privado", token=token).get_json()["video_id"]
+        public_management = [
+            rule.rule for rule in self.app.url_map.iter_rules()
+            if not rule.rule.startswith("/admin")
+            and any(part in rule.rule for part in ("upload", "publish", "delete", "replace", "/videos"))
+        ]
+        self.assertEqual(public_management, [])
+
+        anonymous = self.app.test_client()
+        self.assertEqual(anonymous.get("/admin/videos").status_code, 302)
+        self.assertEqual(anonymous.get("/videos").status_code, 404)
+        self.assertEqual(anonymous.get("/upload").status_code, 404)
+        # The upload endpoint is POST-only and gated: a GET cannot serve it publicly.
+        self.assertEqual(anonymous.get("/admin/videos/upload").status_code, 405)
+        self.assertEqual(anonymous.post(f"/admin/videos/{video_id}/delete", data={}).status_code, 302)
+        self.assertIsNotNone(self._row(video_id))
+
+    def test_video_root_has_no_directory_listing(self):
+        self._login()
+        stored_name = self._row(
+            self._submit_upload("Clip secreto").get_json()["video_id"]
+        )["stored_filename"]
+        (self.video_root / "secreto.txt").write_bytes(b"secreto")
+
+        anonymous = self.app.test_client()
+        for url in ("/videos", "/videos/", f"/videos/{stored_name}", f"/v/{stored_name}"):
+            response = anonymous.get(url)
+            self.assertEqual(response.status_code, 404, url)
+            body = response.get_data(as_text=True)
+            self.assertNotIn(stored_name, body)
+            self.assertNotIn("secreto", body)
+            self.assertNotIn(str(self.video_root), body)
+
+        listing_rules = [
+            rule.rule for rule in self.app.url_map.iter_rules()
+            if not rule.rule.startswith("/admin")
+            and any(part in rule.rule for part in ("videos", "upload"))
+        ]
+        self.assertEqual(listing_rules, [])
+
+    # W3 regression: generic failures are logged server-side, never echoed to clients.
+    def test_upload_failed_logs_server_side_without_path_disclosure(self):
+        from unittest import mock
+
+        token = self._login()
+        with mock.patch("app.admin_upload.ingest_upload", side_effect=RuntimeError("boom")):
+            with self.assertLogs(level="ERROR") as logs:
+                response = self._upload({
+                    "title": "Falla inesperada",
+                    "csrf_token": token,
+                    "video": (io.BytesIO(make_minimal_mp4(True)), "clip.mp4"),
+                })
+        self.assertEqual(response.status_code, 400)
+        body = response.get_data(as_text=True)
+        self.assertIn("upload_failed", body)
+        self.assertNotIn("boom", body)
+        self.assertNotIn(str(self.video_root), body)
+        self.assertTrue(any("video ingest failed" in line for line in logs.output))
 
 
 if __name__ == "__main__":
