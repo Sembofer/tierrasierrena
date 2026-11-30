@@ -59,4 +59,4 @@ Boundary: S1a schema/auth/Range | S1b public | S2 calendar/reservations | S3 pro
 
 ## Phase 5: Verification
 
-- [ ] 5.1 `python3 -m unittest discover -s tests && bash tests/smoke_range.sh`; no TLS/email/transcode/path disclosure.
+- [x] 5.1 `python3 -m unittest discover -s tests && bash tests/smoke_range.sh`; no TLS/email/transcode/path disclosure.
