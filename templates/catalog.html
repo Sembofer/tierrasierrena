@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Nuestros videos · Tierra Sierra{% endblock %}
+{% block content %}
+<section class="catalog">
+  <h1>Nuestros videos</h1>
+  {% if videos %}
+  <ul class="video-grid">
+    {% for video in videos %}
+    <li class="video-card" data-poster="{{ video.poster_url or '' }}" data-stream="{{ video.stream_url }}">
+      <a class="video-link" href="{{ video.watch_url }}">
+        <span class="poster" aria-hidden="true"></span>
+        <strong>{{ video.title }}</strong>
+        {% if video.performer %}<span class="performer">{{ video.performer }}</span>{% endif %}
+        <span class="cta">Ver video</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty-state">Todavía no hay videos publicados. Vuelve pronto.</p>
+  {% endif %}
+</section>
+{% endblock %}

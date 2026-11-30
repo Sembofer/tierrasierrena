@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Próximos eventos · Tierra Sierra{% endblock %}
+{% block content %}
+<section class="calendar" data-wa-number="{{ whatsapp_number }}">
+  <h1>Próximos eventos</h1>
+  {% if events %}
+  <ul class="event-list">
+    {% for event in events %}
+    <li class="event-card">
+      <h2>{{ event.title }}</h2>
+      <p class="when">{{ event.starts_at }}</p>
+      {% if event.location %}<p class="where">{{ event.location }}</p>{% endif %}
+      {% if event.description %}<p>{{ event.description }}</p>{% endif %}
+      <a class="wa-link" data-wa-text="Hola, quiero información sobre {{ event.title }}"
+         href="https://wa.me/{{ whatsapp_number }}">Reservar por WhatsApp</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty-state">No hay eventos publicados por ahora.</p>
+  {% endif %}
+</section>
+{% endblock %}

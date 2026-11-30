@@ -11,7 +11,7 @@
 
 Decision needed before apply: Yes
 Chained PRs recommended: Yes
-Chain strategy: pending
+Chain strategy: stacked-to-main
 400-line budget risk: High
 
 Boundary: S1a schema/auth/Range | S1b public | S2 calendar/reservations | S3 promotions/comments. S1 split: Yes.
@@ -38,10 +38,10 @@ Boundary: S1a schema/auth/Range | S1b public | S2 calendar/reservations | S3 pro
 
 ## Phase 2: S1b — public reads
 
-- [ ] 2.1 `app/public.py`: `/`, `/v/<id>`; `visible`/`fast_start`/`published` filters; empty state.
-- [ ] 2.2 `templates/{base,catalog,calendar}.html`: Mexican Spanish copy, auto-escape, poster fallback.
-- [ ] 2.3 `static/`: vanilla JS `wa.me` prefill, canvas poster, CSS.
-- [ ] 2.4 `tests/test_public.py`: empty catalog, hidden bad file, hidden draft, Spanish labels.
+- [x] 2.1 `app/public.py`: `/`, `/watch/<id>` player plus `/v/<id>` stream kept in `app/media.py`; `visible`/`fast_start`/`published` filters; empty state.
+- [x] 2.2 `templates/{base,catalog,calendar,player}.html`: Mexican Spanish copy, auto-escape, poster fallback.
+- [x] 2.3 `static/`: vanilla JS `wa.me` prefill, canvas poster, CSS.
+- [x] 2.4 `tests/test_public.py`: empty catalog, hidden bad file, hidden draft, Spanish labels.
 
 ## Phase 3: S2 — calendar/reservations
 

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ video.title }} · Tierra Sierra{% endblock %}
+{% block content %}
+<section class="player" data-poster="{{ video.poster_url or '' }}" data-stream="{{ video.stream_url }}">
+  <h1>{{ video.title }}</h1>
+  {% if video.performer %}<p class="performer">{{ video.performer }}</p>{% endif %}
+  <video class="poster" controls preload="metadata" playsinline>
+    <source src="{{ video.stream_url }}" type="video/mp4">
+    Tu navegador no puede reproducir este video.
+  </video>
+  <p><a href="{{ url_for('public.catalog') }}">Volver a los videos</a></p>
+</section>
+{% endblock %}
