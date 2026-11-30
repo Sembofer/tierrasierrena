@@ -1,6 +1,6 @@
 from flask import Flask
 
-from . import auth
+from . import auth, media
 from .config import load_config
 
 def create_app(config_path=None, overrides=None):
@@ -11,4 +11,5 @@ def create_app(config_path=None, overrides=None):
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                       SESSION_COOKIE_SECURE=False)
     auth.init_app(app)
+    media.init_app(app)
     return app

@@ -27,11 +27,11 @@ Boundary: S1a schema/auth/Range | S1b public | S2 calendar/reservations | S3 pro
 
 ## Phase 1: S1a — foundation/auth/Range
 
-- [ ] 1.1 RED `tests/test_range.py`: `206` bytes/headers, `416`, escaped ID denied without path disclosure.
+- [x] 1.1 RED `tests/test_range.py`: `206` bytes/headers, `416`, escaped ID denied without path disclosure.
 - [x] 1.2 RED `tests/test_auth.py`: wrong password/off-LAN/POST w/o CSRF rejected, valid token accepted.
 - [x] 1.3 `app/config.py`, `config.yaml`: LAN bind, video/media roots, WhatsApp number, DB path; no TLS.
 - [x] 1.4 `app/db.py`: WAL schema, FKs, CHECKs, `date_locks.date PK`; timestamped DB backup.
-- [ ] 1.5 `app/media.py`: opaque IDs, `realpath` containment, 64 KiB Range, 206/416/200, `nosniff`.
+- [x] 1.5 `app/media.py`: opaque IDs, `realpath` containment, 64 KiB Range, 206/416/200, `nosniff`.
 - [x] 1.6 `app/auth.py`: PBKDF2, session cookie, `compare_digest` CSRF, `is_private` peer guard.
 - [x] 1.7 `app/__init__.py` factory, `requirements.txt` pins, `deploy/*.service`, init git.
 - [x] 1.8 `tests/test_schema.py`: constraints, backup/restore, bad file hidden.
