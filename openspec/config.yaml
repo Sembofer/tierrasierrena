@@ -1,0 +1,53 @@
+schema: spec-driven
+
+context: |
+  Project: tierrasierrena — public site for a Mexican corridos band.
+  Status: greenfield; repository was empty and not a git repo at init time, so no stack is chosen yet.
+  Host: Raspberry Pi (aarch64, raspberry-fer); python3 3.13.5, node 20.19.2, npm 9.2.0, docker 29.7.2.
+  Unavailable: PHP and ffmpeg; no server-side video transcoding is possible on this host.
+  Scope: local video library, event calendar with reservations, admin-managed promotions, public comments with admin moderation.
+  Artifacts are written in English; conversation language is neutral Rioplatense Spanish.
+
+strict_tdd: false
+
+testing:
+  detected: 2026-11-29
+  runner: "python3 -m unittest"
+  framework: "unittest (stdlib)"
+  command: "python3 -m unittest discover -s tests"
+  layers:
+    unit: {available: true, tool: "python3 -m unittest"}
+    integration: {available: true, tool: "python3 -m unittest"}
+    e2e: {available: true, tool: "tests/smoke_range.sh (curl)"}
+  coverage:
+    available: false
+    command: ""
+  quality:
+    linter: {available: false, command: ""}
+    type_checker: {available: false, command: ""}
+    formatter: {available: false, command: ""}
+
+rules:
+  proposal:
+    - State a rollback plan for changes that affect stored data or uploads.
+    - Respect Raspberry Pi aarch64 limits and the absence of PHP and ffmpeg.
+  specs:
+    - Use Given/When/Then for scenarios.
+    - Use RFC 2119 keywords (MUST, SHALL, SHOULD, MAY).
+  design:
+    - Document architecture decisions with rationale.
+    - Define how local video files are listed and played without server-side transcoding.
+  tasks:
+    - Group by phase with hierarchical numbering.
+    - Keep tasks completable in one session.
+  apply:
+    guidelines:
+      - Follow the stack and conventions fixed during the design phase.
+    tdd: false
+    test_command: "python3 -m unittest discover -s tests"
+  verify:
+    test_command: "python3 -m unittest discover -s tests && bash tests/smoke_range.sh"
+    build_command: ""
+    coverage_threshold: 0
+  archive:
+    - Warn before merging destructive deltas.
