@@ -1,0 +1,14 @@
+[Unit]
+Description=Tierrasierrena public site
+After=network.target
+
+[Service]
+Type=simple
+User=sembofer
+WorkingDirectory=/srv/tierrasierrena
+EnvironmentFile=-/etc/tierrasierrena.env
+ExecStart=/srv/tierrasierrena/.venv/bin/flask --app 'app:create_app()' run --host ${BIND_HOST} --port ${BIND_PORT}
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

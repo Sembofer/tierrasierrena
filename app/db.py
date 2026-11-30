@@ -1,0 +1,75 @@
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS videos(
+ id TEXT PRIMARY KEY, title TEXT NOT NULL, performer TEXT, stored_filename TEXT NOT NULL,
+ poster_filename TEXT, sort_order INTEGER NOT NULL DEFAULT 0,
+ visible INTEGER NOT NULL DEFAULT 0 CHECK(visible IN(0,1)), fast_start INTEGER NOT NULL DEFAULT 0 CHECK(fast_start IN(0,1)),
+ added_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS events(
+ id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT, starts_at TEXT NOT NULL,
+ ends_at TEXT, location TEXT, status TEXT NOT NULL CHECK(status IN('draft','published','cancelled')),
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS reservations(
+ id TEXT PRIMARY KEY, event_id TEXT REFERENCES events(id), requested_start TEXT NOT NULL,
+ requested_end TEXT NOT NULL, client_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT, message TEXT,
+ status TEXT NOT NULL CHECK(status IN('pending','confirmed','rejected','cancelled')),
+ created_at TEXT NOT NULL, decided_at TEXT, decided_by TEXT);
+CREATE TABLE IF NOT EXISTS date_locks(
+ date TEXT PRIMARY KEY, reservation_id TEXT REFERENCES reservations(id));
+CREATE TABLE IF NOT EXISTS promotions(
+ id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, image_path TEXT,
+ valid_from TEXT, valid_until TEXT, active INTEGER NOT NULL DEFAULT 0 CHECK(active IN(0,1)),
+ sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT);
+CREATE TABLE IF NOT EXISTS comments(
+ id TEXT PRIMARY KEY, author_name TEXT NOT NULL, body TEXT NOT NULL,
+ moderation_status TEXT NOT NULL CHECK(moderation_status IN('pending','approved','rejected')),
+ created_at TEXT NOT NULL, moderated_at TEXT, moderated_by TEXT);
+CREATE TABLE IF NOT EXISTS admin_credentials(
+ id INTEGER PRIMARY KEY CHECK(id=1), password_hash TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS admin_sessions(
+ id TEXT PRIMARY KEY, csrf_token TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL);
+"""
+
+def connect(path):
+    connection = sqlite3.connect(path)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys=ON")
+    return connection
+
+def init_db(path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = connect(path)
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.executescript(SCHEMA)
+    connection.commit()
+    connection.close()
+
+def backup_db(path, backup_dir):
+    backup_dir = Path(backup_dir)
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    target = backup_dir / f"tierrasierrena-{stamp}.db"
+    source = sqlite3.connect(path)
+    destination = sqlite3.connect(target)
+    source.backup(destination)
+    for connection in (source, destination):
+        connection.close()
+    return target
+
+def register_video(connection, video_id, title, filename, fast_start, performer=""):
+    visible = int(bool(fast_start))
+    connection.execute(
+        "INSERT INTO videos(id,title,performer,stored_filename,sort_order,visible,fast_start,added_at)"
+        " VALUES (?,?,?,?,0,?,?,?)",
+        (video_id, title, performer, filename, visible, visible,
+         datetime.now(timezone.utc).isoformat()),
+    )
+
+def visible_videos(connection):
+    return connection.execute(
+        "SELECT * FROM videos WHERE visible=1 AND fast_start=1 ORDER BY sort_order, added_at"
+    ).fetchall()

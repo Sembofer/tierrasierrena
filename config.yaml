@@ -1,0 +1,9 @@
+# Set BIND_HOST and WHATSAPP_NUMBER to real values at deploy time.
+BIND_HOST: 192.168.1.50
+BIND_PORT: 8000
+VIDEO_ROOT: data/videos
+MEDIA_ROOT: data/media
+WHATSAPP_NUMBER: 5210000000000
+DB_PATH: data/tierrasierrena.db
+BACKUP_DIR: data/backups
+SESSION_SECRET: ""
