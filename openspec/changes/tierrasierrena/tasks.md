@@ -52,10 +52,10 @@ Boundary: S1a schema/auth/Range | S1b public | S2 calendar/reservations | S3 pro
 
 ## Phase 4: S3 — promotions/comments
 
-- [ ] 4.1 RED `tests/test_{promotions,comments}.py`: expiry, pending/approved/rejected visibility, CSRF reject.
-- [ ] 4.2 `app/promotions.py`: CRUD, validity window, optional `data/media/` image, sort order.
-- [ ] 4.3 `app/comments.py`: pending insert, approve/reject, approved-only public reads.
-- [ ] 4.4 `templates/{promotions,guestbook}.html`: public/admin views, Spanish copy.
+- [x] 4.1 RED `tests/test_{promotions,comments}.py`: expiry, pending/approved/rejected visibility, CSRF reject.
+- [x] 4.2 `app/promotions.py`: CRUD, validity window, optional `data/media/` image, sort order.
+- [x] 4.3 `app/comments.py`: pending insert, approve/reject, approved-only public reads.
+- [x] 4.4 `templates/{promotions,guestbook}.html`: public/admin views, Spanish copy.
 
 ## Phase 5: Verification
 

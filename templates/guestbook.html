@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Libro de visitas · Tierra Sierra{% endblock %}
+{% block content %}
+<section class="guestbook">
+  <h1>Libro de visitas</h1>
+  {% if admin %}
+  <h2>Comentarios registrados</h2>
+  <ul>
+  {% for comment in comments %}
+    <li><strong>{{ comment.author_name }}</strong>: {{ comment.body }} ({{ comment.moderation_status }})
+      {% if comment.moderation_status == 'pending' %}
+      <form method="post" action="{{ url_for('comments.decide', comment_id=comment.id, action='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button>Aprobar</button></form>
+      <form method="post" action="{{ url_for('comments.decide', comment_id=comment.id, action='reject') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button>Rechazar</button></form>
+      {% endif %}</li>
+  {% else %}<li>No hay comentarios registrados.</li>{% endfor %}
+  </ul>
+  {% else %}
+  {% if comments %}
+  <ul class="comment-list">
+  {% for comment in comments %}<li><strong>{{ comment.author_name }}</strong>: {{ comment.body }}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="empty-state">Todavía no hay comentarios publicados.</p>{% endif %}
+  <h2>Deja tu comentario</h2>
+  <form method="post" action="{{ url_for('comments.submit') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Nombre <input name="author_name" required></label><label>Comentario <textarea name="body" required></textarea></label>
+    <button>Enviar comentario</button>
+  </form>
+  <p>Tu comentario se publicará después de que lo aprobemos.</p>
+  {% endif %}
+</section>
+{% endblock %}
