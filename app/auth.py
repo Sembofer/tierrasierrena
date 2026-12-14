@@ -9,11 +9,15 @@ from .db import connect
 ITERATIONS = 200_000
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
+TAILSCALE_CGNAT = ipaddress.ip_network("100.64.0.0/10")
+
+
 def is_private(peer):
     try:
-        return ipaddress.ip_address(peer).is_private
+        ip = ipaddress.ip_address(peer)
     except (TypeError, ValueError):
         return False
+    return ip.is_private or ip.is_loopback or ip in TAILSCALE_CGNAT
 
 def hash_password(password, salt=None):
     salt = salt or secrets.token_hex(16)

@@ -49,6 +49,10 @@ class AuthTests(unittest.TestCase):
     def test_off_lan_request_rejected(self):
         response = self.client.get("/admin/login", environ_overrides={"REMOTE_ADDR": "8.8.8.8"})
         self.assertEqual(response.status_code, 403)
+
+    def test_tailscale_request_allowed(self):
+        response = self.client.get("/admin/login", environ_overrides={"REMOTE_ADDR": "100.124.24.71"})
+        self.assertEqual(response.status_code, 200)
     def test_post_without_csrf_rejected(self):
         self._login()
         response = self.client.post("/admin/_probe", data={})
