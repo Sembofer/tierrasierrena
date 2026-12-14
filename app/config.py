@@ -10,10 +10,27 @@ DEFAULTS = {
     "UPLOAD_CHUNK_SIZE": 64 * 1024,
     "MP4_PROBE_MAX_BYTES": 8 * 1024 * 1024,
     "MP4_PROBE_MAX_BOXES": 64,
+    "SESSION_COOKIE_SECURE": False,
 }
 
 
+def _coerce_bool(value, default=False):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"1", "true", "yes", "on"}:
+            return True
+        if normalized in {"0", "false", "no", "off", ""}:
+            return False
+    return default
+
+
 def _coerce_value(key, value):
+    if key in DEFAULTS and isinstance(DEFAULTS[key], bool):
+        return _coerce_bool(value, DEFAULTS[key])
     if key in DEFAULTS and isinstance(DEFAULTS[key], int):
         try:
             return int(value)

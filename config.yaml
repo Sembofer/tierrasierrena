@@ -7,6 +7,8 @@ WHATSAPP_NUMBER: 5210000000000
 DB_PATH: data/tierrasierrena.db
 BACKUP_DIR: data/backups
 SESSION_SECRET: ""
+# Set to true only when served behind HTTPS (TLS-terminating reverse proxy).
+SESSION_COOKIE_SECURE: false
 MAX_UPLOAD_BYTES: 2147483648
 VIDEO_LIBRARY_BUDGET_BYTES: 42949672960
 UPLOAD_CHUNK_SIZE: 65536
