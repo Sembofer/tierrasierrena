@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Promociones · Tierra Sierra{% endblock %}
+{% block title %}Promociones · Tierra Sierreña{% endblock %}
 {% macro fields(promo=None) %}
 <label>Título <input name="title" value="{{ promo.title if promo else '' }}" required></label>
 <label>Texto <textarea name="body" required>{{ promo.body if promo else '' }}</textarea></label>

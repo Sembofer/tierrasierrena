@@ -1,6 +1,6 @@
-# Tierra Sierrena
+# Tierra Sierreña
 
-Public website for the Tierra Sierra band (Spanish-language MX site) with a LAN/admin area for managing videos, events, reservations, promotions, and comments. The app is a Flask server that serves curated media by opaque IDs and stores state in a local SQLite database.
+Public website for the Tierra Sierreña band (Spanish-language MX site) with a LAN/admin area for managing videos, events, reservations, promotions, and comments. The app is a Flask server that serves curated media by opaque IDs and stores state in a local SQLite database.
 
 ## Requirements
 
